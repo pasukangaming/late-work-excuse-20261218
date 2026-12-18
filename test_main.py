@@ -42,6 +42,27 @@ class TestLine(unittest.TestCase):
         with self.assertRaises(ValueError):
             main.validate("x" * 161)
 
+    def test_validate_line_accepts_line(self):
+        self.assertEqual(main.validate_line(main.LINE), main.LINE)
+
+    def test_validate_line_accepts_exactly_160_characters(self):
+        line = "x" * 160
+        self.assertEqual(main.validate_line(line), line)
+
+    def test_validate_line_rejects_empty_and_carriage_return(self):
+        with self.assertRaises(ValueError):
+            main.validate_line("")
+        with self.assertRaises(ValueError):
+            main.validate_line("sorry\rlate")
+
+    def test_validate_line_rejects_non_string(self):
+        with self.assertRaises(ValueError):
+            main.validate_line(None)
+
+    def test_validate_line_rejects_unencodable_surrogate(self):
+        with self.assertRaises(ValueError):
+            main.validate_line("sorry \ud800 late")
+
 
 class TestWriteEntry(unittest.TestCase):
     def test_writes_exact_line_to_given_path(self):
@@ -60,6 +81,19 @@ class TestWriteEntry(unittest.TestCase):
                 main.write_entry()
             self.assertEqual(
                 target.read_text(encoding="utf-8"), main.LINE + "\n"
+            )
+
+    def test_write_leaves_no_temp_files_and_overwrites(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "entry.txt"
+            target.write_text("stale contents\n", encoding="utf-8")
+            main.write_entry(str(target))
+            self.assertEqual(
+                target.read_text(encoding="utf-8"), main.LINE + "\n"
+            )
+            self.assertEqual(
+                sorted(p.name for p in Path(tmp).iterdir()),
+                ["entry.txt"],
             )
 
     def test_default_output_is_kit_path(self):
